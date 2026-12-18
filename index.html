@@ -1,0 +1,202 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AR SHOOTER ONLINE</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080d18;color:white;
+ font-family:Arial,sans-serif;text-align:center;
+}
+header{padding:20px;background:#101b30}
+h1{color:#00e5ff;margin:5px}
+p{color:#aabbd0}
+button{
+ background:#00c9e8;color:#06111b;
+ border:0;padding:14px 25px;
+ border-radius:8px;font-weight:bold;
+ font-size:16px;margin:8px;
+}
+button:active{transform:scale(.96)}
+#arena{
+ width:95%;max-width:850px;
+ height:430px;background:#14243a;
+ border:2px solid #00d9ff;
+ border-radius:12px;margin:15px auto;
+ display:block;
+}
+.panel{padding:15px}
+#score{font-size:18px;color:#00e5ff}
+.controls{font-size:13px;color:#b8c9dc}
+</style>
+</head>
+<body>
+
+<header>
+<h1>⚡ AR SHOOTER ONLINE</h1>
+<p>COMPETITIVE ARENA • 4 PLAYERS</p>
+</header>
+
+<div class="panel">
+<h2 id="status">ARENA DE COMBATE</h2>
+<p>Entre na batalha e conquiste o primeiro lugar!</p>
+<button onclick="startGame()">INICIAR PARTIDA</button>
+<button onclick="resetGame()">REINICIAR</button>
+<div id="score">PONTOS: 0</div>
+</div>
+
+<canvas id="arena" width="850" height="430"></canvas>
+
+<div class="controls">
+<p>CONTROLES: WASD para movimentar • Mouse para mirar • Clique para atirar</p>
+<p>Objetivo: eliminar os adversários e conquistar pontos.</p>
+</div>
+
+<script>
+const canvas=document.getElementById("arena");
+const ctx=canvas.getContext("2d");
+
+let player;
+let enemies=[];
+let bullets=[];
+let score=0;
+let running=false;
+let keys={};
+let mouse={x:425,y:215};
+let lastShot=0;
+
+function resetGame(){
+ running=false;
+ score=0;
+ bullets=[];
+ enemies=[];
+ player={x:425,y:215,hp:100};
+ for(let i=0;i<3;i++){
+  enemies.push({
+   x:100+i*300,y:90+i*100,
+   hp:100,color:["#ff4444","#ffb000","#bd55ff"][i],
+   dx:1+i*.3,dy:1
+  });
+ }
+ updateScore();
+ draw();
+ document.getElementById("status").textContent="ARENA DE COMBATE";
+}
+
+function startGame(){
+ if(!player)resetGame();
+ running=true;
+ document.getElementById("status").textContent="BATALHA EM ANDAMENTO";
+ requestAnimationFrame(loop);
+}
+
+function updateScore(){
+ document.getElementById("score").textContent="PONTOS: "+score;
+}
+
+document.addEventListener("keydown",e=>{
+ keys[e.key.toLowerCase()]=true;
+});
+document.addEventListener("keyup",e=>{
+ keys[e.key.toLowerCase()]=false;
+});
+
+canvas.addEventListener("mousemove",e=>{
+ const r=canvas.getBoundingClientRect();
+ mouse.x=(e.clientX-r.left)*canvas.width/r.width;
+ mouse.y=(e.clientY-r.top)*canvas.height/r.height;
+});
+
+canvas.addEventListener("click",()=>{
+ if(!running)return;
+ let angle=Math.atan2(mouse.y-player.y,mouse.x-player.x);
+ bullets.push({
+  x:player.x,y:player.y,
+  dx:Math.cos(angle)*8,
+  dy:Math.sin(angle)*8
+ });
+});
+
+function loop(){
+ if(!running)return;
+ update();
+ draw();
+ requestAnimationFrame(loop);
+}
+
+function update(){
+ if(keys.w||keys.arrowup)player.y-=4;
+ if(keys.s||keys.arrowdown)player.y+=4;
+ if(keys.a||keys.arrowleft)player.x-=4;
+ if(keys.d||keys.arrowright)player.x+=4;
+
+ player.x=Math.max(15,Math.min(835,player.x));
+ player.y=Math.max(15,Math.min(415,player.y));
+
+ enemies.forEach(e=>{
+  let dx=player.x-e.x,dy=player.y-e.y;
+  let d=Math.hypot(dx,dy)||1;
+  e.x+=dx/d*e.dx;
+  e.y+=dy/d*e.dy;
+ });
+
+ bullets.forEach(b=>{
+  b.x+=b.dx;b.y+=b.dy;
+  enemies.forEach(e=>{
+   if(Math.hypot(b.x-e.x,b.y-e.y)<17&&e.hp>0){
+    e.hp=0;
+    b.dead=true;
+    score+=100;
+    updateScore();
+   }
+  });
+ });
+ bullets=bullets.filter(b=>
+  !b.dead&&b.x>0&&b.x<850&&b.y>0&&b.y<430
+ );
+
+ if(enemies.every(e=>e.hp<=0)){
+  running=false;
+  document.getElementById("status").textContent="VITÓRIA! VOCÊ VENCEU!";
+ }
+}
+
+function draw(){
+ ctx.clearRect(0,0,850,430);
+ ctx.strokeStyle="#263c55";
+ for(let x=0;x<850;x+=40){
+  ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,430);ctx.stroke();
+ }
+ for(let y=0;y<430;y+=40){
+  ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(850,y);ctx.stroke();
+ }
+
+ enemies.forEach(e=>{
+  if(e.hp<=0)return;
+  ctx.fillStyle=e.color;
+  ctx.beginPath();ctx.arc(e.x,e.y,15,0,Math.PI*2);ctx.fill();
+ });
+
+ bullets.forEach(b=>{
+  ctx.fillStyle="#ffe600";
+  ctx.beginPath();ctx.arc(b.x,b.y,5,0,Math.PI*2);ctx.fill();
+ });
+
+ if(player){
+  ctx.fillStyle="#00e5ff";
+  ctx.beginPath();ctx.arc(player.x,player.y,16,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle="white";
+  ctx.beginPath();
+  ctx.moveTo(player.x,player.y);
+  ctx.lineTo(mouse.x,mouse.y);
+  ctx.stroke();
+ }
+}
+
+resetGame();
+</script>
+</body>
+</html>
